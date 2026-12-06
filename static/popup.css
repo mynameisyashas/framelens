@@ -2,6 +2,7 @@
 body { width: 400px; margin: 0; padding: 14px 16px 16px; font: 14px/1.45 var(--font); }
 header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 12px; }
 header .logo { grid-column: 2; height: 42px; width: auto; }
+header #dataset { grid-column: 1; justify-self: start; }
 header #settings { grid-column: 3; justify-self: end; }
 h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin: 16px 0 6px; }
 a { color: var(--link); text-decoration: none; font-size: 13px; }
@@ -33,3 +34,10 @@ button:hover { filter: brightness(0.96); }
 blockquote { margin: 3px 0; padding-left: 8px; border-left: 3px solid var(--line); font-style: italic; }
 .notfound { color: var(--err-ink); font-size: 11px; }
 footer { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 8px; }
+.label-box { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 4px; }
+.label-box h2 { margin-top: 12px; }
+.label-row { display: flex; gap: 8px; margin-top: 8px; }
+.label-row select { flex: 1; font: inherit; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--field-line); background: var(--field); color: var(--ink); }
+.label-row button:disabled { opacity: .5; cursor: default; filter: none; }
+#label-status { min-height: 1.45em; margin: 6px 0 0; }
+#label-status.ok { color: var(--ok); } #label-status.error { color: var(--err-ink); }

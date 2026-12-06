@@ -130,9 +130,62 @@ function showError(message, needsKey = false) {
   show("error");
 }
 
+// ---- Labelling for the evaluation dataset ----
+const D = FrameLensDataset;
+
+function labelStatus(message, kind = "") {
+  $("label-status").textContent = message;
+  $("label-status").className = `small ${kind}`;
+}
+
+async function initLabelling() {
+  const select = $("my-label");
+  for (const id of D.LABELS) select.append(new Option(D.LABEL_NAMES[id], id));
+  select.addEventListener("change", () => ($("save-label").disabled = !select.value));
+  $("save-label").addEventListener("click", saveLabel);
+  const saved = tab?.url ? await D.findArticle(tab.url) : null;
+  if (saved?.label) {
+    select.value = saved.label;
+    $("save-label").disabled = false;
+    labelStatus(`Already in your dataset as "${D.LABEL_NAMES[saved.label]}".`);
+  } else if (saved) {
+    labelStatus("In your dataset, but not labelled yet.");
+  }
+}
+
+async function saveLabel() {
+  const label = $("my-label").value;
+  if (!label) return;
+  $("save-label").disabled = true;
+  try {
+    let article = await D.findArticle(tab.url); // already saved: only the label changes
+    if (!article) {
+      labelStatus("Reading the article…");
+      try {
+        article = await extractArticle();
+      } catch {
+        return labelStatus("FrameLens can't read this page.", "error");
+      }
+      if (!article?.text || article.text.trim().length < 200) {
+        return labelStatus("Not enough article text on this page to save it. Open the article itself.", "error");
+      }
+    }
+    const r = await D.saveArticle(article, label);
+    if (!r.created && r.previousLabel && r.previousLabel !== label) {
+      labelStatus(`Label changed from "${D.LABEL_NAMES[r.previousLabel]}" to "${D.LABEL_NAMES[label]}".`, "ok");
+    } else {
+      labelStatus(`Saved as "${D.LABEL_NAMES[label]}". Your dataset has ${r.count} article${r.count === 1 ? "" : "s"}.`, "ok");
+    }
+  } finally {
+    $("save-label").disabled = !$("my-label").value;
+  }
+}
+
 async function init() {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   $("settings").addEventListener("click", (e) => { e.preventDefault(); chrome.runtime.openOptionsPage(); });
+  $("dataset").addEventListener("click", (e) => { e.preventDefault(); chrome.tabs.create({ url: chrome.runtime.getURL("dataset.html") }); });
+  initLabelling();
   $("analyse").addEventListener("click", run);
   $("reanalyse").addEventListener("click", run);
   const key = `result:${tab.url}`;

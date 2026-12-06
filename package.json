@@ -4,7 +4,8 @@
   "description": "FrameLens: political framing analysis for online news (browser extension)",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "eval": "node eval/evaluate.mjs"
+    "eval": "node eval/evaluate.mjs",
+    "agreement": "node eval/agreement.mjs"
   },
   "author": "",
   "license": "ISC",

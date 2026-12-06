@@ -1383,6 +1383,10 @@ var AnalysisError = class extends Error {
   }
 };
 
+// src/constants.js
+var LABELS = ["ruling_leaning", "opposition_leaning", "neutral", "unclear", "not_political"];
+var MAX_ARTICLE_CHARS = 6e4;
+
 // src/providers/gemini.js
 var API = "https://generativelanguage.googleapis.com/v1beta";
 var DEFAULT_GEMINI_MODEL = "gemini-flash-latest";
@@ -29182,14 +29186,6 @@ var DEFAULT_CONTEXT = {
   ruling: "BJP-led NDA (Government of India)",
   opposition: "INC-led INDIA bloc and other non-NDA parties"
 };
-var MAX_ARTICLE_CHARS = 6e4;
-var LABELS = [
-  "ruling_leaning",
-  "opposition_leaning",
-  "neutral",
-  "unclear",
-  "not_political"
-];
 var RESULT_SCHEMA = {
   type: "object",
   additionalProperties: false,
