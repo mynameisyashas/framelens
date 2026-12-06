@@ -1,0 +1,20 @@
+{
+  "name": "framelens",
+  "version": "1.0.0",
+  "description": "FrameLens: political framing analysis for online news (browser extension)",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "eval": "node eval/evaluate.mjs"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@mozilla/readability": "^0.6.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "type": "module",
+  "private": true
+}

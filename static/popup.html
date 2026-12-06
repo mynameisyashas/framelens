@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>FrameLens</h1>
+    <a href="#" id="settings" title="Settings">Settings</a>
+  </header>
+
+  <section id="start">
+    <p class="muted">Estimate how this article frames the ruling side and the opposition, and see the wording behind the estimate.</p>
+    <button id="analyse" class="primary">Analyse this article</button>
+  </section>
+
+  <section id="loading" hidden>
+    <div class="spinner"></div>
+    <p id="loading-text">Reading the article…</p>
+  </section>
+
+  <section id="error" hidden>
+    <p id="error-text"></p>
+    <button id="retry">Try again</button>
+  </section>
+
+  <section id="result" hidden>
+    <p class="article-title" id="r-title"></p>
+    <div id="r-badge" class="badge"></div>
+    <p class="muted small" id="r-context"></p>
+
+    <div id="r-political">
+      <div class="bar" id="r-bar" aria-label="Framing estimate"></div>
+      <ul class="legend" id="r-legend"></ul>
+    </div>
+
+    <p id="r-summary"></p>
+
+    <h2 id="h-indicators">Linguistic evidence</h2>
+    <p class="muted small" id="hint-indicators">Click an item to find it on the page.</p>
+    <ol id="r-indicators"></ol>
+
+    <h2 id="h-quotes">Who is quoted</h2>
+    <p id="r-quotes"></p>
+
+    <h2>Limits of this estimate</h2>
+    <p class="small" id="r-caveats"></p>
+
+    <footer>
+      <p class="small muted" id="r-meta"></p>
+      <p class="small muted">FrameLens estimates framing from wording only. It does not judge facts, credibility or the outlet. Read critically and form your own view.</p>
+      <button id="reanalyse">Analyse again</button>
+    </footer>
+  </section>
+
+  <script src="popup.js"></script>
+</body>
+</html>
