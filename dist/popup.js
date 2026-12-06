@@ -117,7 +117,7 @@ async function run() {
   } catch (e) {
     return showError("FrameLens can't read this page (browser pages and the Chrome Web Store are blocked).");
   }
-  $("loading-text").textContent = "Analysing framing… this can take 10–30 seconds.";
+  $("loading-text").textContent = "Analysing framing… this can take 10–40 seconds.";
   const entry = await chrome.runtime.sendMessage({ type: "analyze", article });
   if (!entry?.ok) return showError(entry?.error || "Something went wrong.", entry?.needsKey);
   render(entry);

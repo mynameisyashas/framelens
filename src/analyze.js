@@ -1,17 +1,16 @@
-// FrameLens core: one Claude call does relevance detection, framing
+// FrameLens core: one model call does relevance detection, framing
 // classification and explanation. Shared by the extension (background.js)
 // and the offline evaluation script (eval/evaluate.mjs).
+import { AnalysisError } from "./errors.js";
+import { callGemini, DEFAULT_GEMINI_MODEL } from "./providers/gemini.js";
+import { callClaude, DEFAULT_CLAUDE_MODEL } from "./providers/claude.js";
 
-export const DEFAULT_MODEL = "claude-opus-5-5";
-
-export const MODELS = {
-  "claude-opus-5-5": "Claude Opus 5.5 (best quality)",
-  "claude-sonnet-5-5": "Claude Sonnet 5.5 (balanced)",
-  "claude-haiku-5-5": "Claude Haiku 5.5 (cheapest, fastest)",
+export const PROVIDERS = {
+  gemini: { name: "Google Gemini (free tier available)", defaultModel: DEFAULT_GEMINI_MODEL, call: callGemini },
+  claude: { name: "Anthropic Claude (paid)", defaultModel: DEFAULT_CLAUDE_MODEL, call: callClaude },
 };
-
-// Server-side refusal fallbacks are available for these models only.
-const FALLBACK_MODELS = new Set(["claude-opus-5-5", "claude-sonnet-5-5"]);
+export const DEFAULT_PROVIDER = "gemini";
+export { AnalysisError };
 
 export const DEFAULT_CONTEXT = {
   ruling: "BJP-led NDA (Government of India)",
@@ -157,61 +156,46 @@ function normaliseScores(scores) {
   return out;
 }
 
-export class AnalysisError extends Error {}
 
 /**
- * @param {import("@anthropic-ai/sdk").default} client
  * @param {{title, text, url, site, byline}} article
- * @param {{model?: string, context?: {ruling: string, opposition: string}}} opts
+ * @param {{provider?: string, apiKey: string, model?: string, context?: {ruling: string, opposition: string}}} settings
  */
-export async function analyzeArticle(client, article, opts = {}) {
-  const model = opts.model || DEFAULT_MODEL;
+export async function analyzeArticle(article, settings) {
+  const provider = PROVIDERS[settings.provider || DEFAULT_PROVIDER];
+  if (!provider) throw new AnalysisError(`Unknown provider: ${settings.provider}`);
+  if (!settings.apiKey) throw new AnalysisError("Add your API key in Settings first.");
   if (!article.text || article.text.trim().length < 200) {
     throw new AnalysisError(
       "Could not find enough article text on this page. Open the article itself (not a homepage or listing) and try again."
     );
   }
 
-  const request = {
-    model,
-    max_tokens: 16000,
-    output_config: {
-      effort: "medium",
-      format: { type: "json_schema", schema: RESULT_SCHEMA },
-    },
-    system: buildSystemPrompt(opts.context || DEFAULT_CONTEXT),
-    messages: [{ role: "user", content: buildUserMessage(article) }],
-  };
-  if (FALLBACK_MODELS.has(model)) {
-    request.betas = ["server-side-fallback-2026-07-01"];
-    request.fallbacks = "default";
-  }
-
-  const response = await client.beta.messages.create(request);
-
-  if (response.stop_reason === "refusal") {
-    throw new AnalysisError("The model declined to analyse this article.");
-  }
-  if (response.stop_reason === "max_tokens") {
-    throw new AnalysisError("The analysis was cut off before it finished. Try again.");
-  }
-
-  const textBlock = response.content.find((b) => b.type === "text");
-  if (!textBlock) throw new AnalysisError("The model returned no analysis.");
+  const reply = await provider.call({
+    apiKey: settings.apiKey,
+    model: settings.model || provider.defaultModel,
+    system: buildSystemPrompt(settings.context || DEFAULT_CONTEXT),
+    user: buildUserMessage(article),
+    schema: RESULT_SCHEMA,
+  });
 
   let result;
   try {
-    result = JSON.parse(textBlock.text);
+    result = JSON.parse(reply.text);
   } catch {
     throw new AnalysisError("The model's reply could not be read. Try again.");
   }
-
+  if (!LABELS.includes(result.label) || !result.scores) {
+    throw new AnalysisError("The model's reply was incomplete. Try again.");
+  }
+  result.indicators ||= [];
+  result.quote_balance ||= { ruling_quotes: 0, opposition_quotes: 0, other_quotes: 0 };
   result.scores = normaliseScores(result.scores);
   result.meta = {
-    model: response.model,
+    model: reply.model,
     truncated: article.text.length > MAX_ARTICLE_CHARS,
-    input_tokens: response.usage.input_tokens,
-    output_tokens: response.usage.output_tokens,
+    input_tokens: reply.inputTokens,
+    output_tokens: reply.outputTokens,
     analysed_at: new Date().toISOString(),
   };
   return result;

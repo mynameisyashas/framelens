@@ -1,13 +1,16 @@
 // Service worker: holds the API call so it survives the popup closing,
 // and caches each tab's latest result for the session.
-import Anthropic from "@anthropic-ai/sdk";
-import { analyzeArticle, AnalysisError, DEFAULT_CONTEXT, DEFAULT_MODEL } from "./analyze.js";
+import { analyzeArticle, AnalysisError, DEFAULT_CONTEXT, DEFAULT_PROVIDER, PROVIDERS } from "./analyze.js";
+import { listGeminiModels } from "./providers/gemini.js";
 
 async function getSettings() {
-  const s = await chrome.storage.local.get(["apiKey", "model", "ruling", "opposition"]);
+  const s = await chrome.storage.local.get(["provider", "geminiKey", "geminiModel", "apiKey", "model", "ruling", "opposition"]);
+  const provider = PROVIDERS[s.provider] ? s.provider : DEFAULT_PROVIDER;
   return {
-    apiKey: s.apiKey || "",
-    model: s.model || DEFAULT_MODEL,
+    provider,
+    // "apiKey"/"model" are the Claude settings from version 1.
+    apiKey: provider === "gemini" ? s.geminiKey || "" : s.apiKey || "",
+    model: (provider === "gemini" ? s.geminiModel : s.model) || PROVIDERS[provider].defaultModel,
     context: {
       ruling: s.ruling || DEFAULT_CONTEXT.ruling,
       opposition: s.opposition || DEFAULT_CONTEXT.opposition,
@@ -15,28 +18,19 @@ async function getSettings() {
   };
 }
 
-function errorMessage(err) {
-  if (err instanceof AnalysisError) return err.message;
-  if (err instanceof Anthropic.AuthenticationError) return "Your API key was rejected. Check it in Settings.";
-  if (err instanceof Anthropic.PermissionDeniedError) return "This API key is not allowed to use the selected model.";
-  if (err instanceof Anthropic.RateLimitError) return "Rate limit reached. Wait a minute and try again.";
-  if (err instanceof Anthropic.APIStatusError) return `The API returned an error (${err.status}). Try again shortly.`;
-  if (err instanceof Anthropic.APIConnectionError) return "Could not reach the Claude API. Check your internet connection.";
-  return `Unexpected error: ${err?.message || err}`;
-}
-
 async function analyze(article) {
   const settings = await getSettings();
-  if (!settings.apiKey) return { ok: false, needsKey: true, error: "Add your Claude API key in Settings first." };
-  const client = new Anthropic({ apiKey: settings.apiKey, dangerouslyAllowBrowser: true });
+  if (!settings.apiKey) {
+    return { ok: false, needsKey: true, error: `Add your ${settings.provider === "gemini" ? "Gemini" : "Claude"} API key in Settings first.` };
+  }
   try {
-    const result = await analyzeArticle(client, article, settings);
+    const result = await analyzeArticle(article, settings);
     const entry = { ok: true, result, article: { title: article.title, url: article.url, site: article.site } };
     await chrome.storage.session.set({ [`result:${article.url}`]: entry });
     return entry;
   } catch (err) {
     console.error(err);
-    return { ok: false, error: errorMessage(err) };
+    return { ok: false, error: err instanceof AnalysisError ? err.message : `Unexpected error: ${err?.message || err}` };
   }
 }
 
@@ -44,5 +38,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === "analyze") {
     analyze(msg.article).then(sendResponse);
     return true; // keep the channel open for the async reply
+  }
+  if (msg?.type === "listGeminiModels") {
+    listGeminiModels(msg.apiKey)
+      .then((models) => sendResponse({ ok: true, models }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
   }
 });

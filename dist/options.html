@@ -8,22 +8,48 @@
     h1 { font-size: 22px; } h2 { font-size: 15px; margin-top: 28px; }
     label { display: block; font-weight: 600; margin: 14px 0 4px; }
     input, select { width: 100%; padding: 8px; font: inherit; border: 1px solid #cfd4db; border-radius: 6px; }
+    .row { display: flex; gap: 8px; } .row select { flex: 1; }
     .hint { color: #5d6675; font-size: 13px; margin: 4px 0 0; }
-    button { margin-top: 20px; padding: 9px 18px; font: inherit; font-weight: 600; background: #1d2330; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+    .radio { display: flex; gap: 20px; margin-top: 6px; } .radio label { font-weight: normal; margin: 0; display: flex; gap: 6px; align-items: center; } .radio input { width: auto; }
+    button { padding: 8px 14px; font: inherit; font-weight: 600; background: #1d2330; color: #fff; border: 0; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+    button.secondary { background: #eef0f3; color: #1d2330; }
+    #save { margin-top: 24px; }
     #saved { margin-left: 10px; color: #2d7a3e; }
+    #models-status.error { color: #8c2a1f; }
+    a { color: #2a6fdb; }
   </style>
 </head>
 <body>
   <h1>FrameLens settings</h1>
 
-  <h2>Claude API</h2>
-  <label for="apiKey">API key</label>
-  <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-…">
-  <p class="hint">Create one at console.anthropic.com. It is stored only in this browser and sent only to api.anthropic.com. Anyone with access to this browser profile can read it, so use a key with a spending limit.</p>
+  <h2>AI provider</h2>
+  <div class="radio">
+    <label><input type="radio" name="provider" value="gemini"> Google Gemini (free)</label>
+    <label><input type="radio" name="provider" value="claude"> Anthropic Claude (paid)</label>
+  </div>
 
-  <label for="model">Model</label>
-  <select id="model"></select>
-  <p class="hint">Each analysis is one API call. Haiku costs a small fraction of Opus per article; compare their accuracy with the evaluation script before choosing.</p>
+  <section id="gemini-settings">
+    <label for="geminiKey">Gemini API key</label>
+    <input id="geminiKey" type="password" autocomplete="off" placeholder="AIza…">
+    <p class="hint">Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a> (sign in with a Google account, click "Create API key"). No card needed. The free tier allows a limited number of requests per minute and per day. Google may use free-tier inputs to improve its products.</p>
+
+    <label for="geminiModel">Model</label>
+    <div class="row">
+      <select id="geminiModel"></select>
+      <button id="loadModels" class="secondary" type="button">Load models</button>
+    </div>
+    <p class="hint" id="models-status">"Flash (latest)" works on the free tier. Click "Load models" to see every model your key can use. If you hit the free limit, try a "Flash-Lite" model, which usually has a higher daily allowance.</p>
+  </section>
+
+  <section id="claude-settings">
+    <label for="apiKey">Claude API key</label>
+    <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-…">
+    <p class="hint">Create one at console.anthropic.com (needs prepaid credit). Use a key with a spending limit.</p>
+    <label for="model">Model</label>
+    <select id="model"></select>
+  </section>
+
+  <p class="hint">Keys are stored only in this browser and sent only to the provider you choose.</p>
 
   <h2>Political context</h2>
   <p class="hint">Who counts as "ruling" and "opposition" depends on the jurisdiction and the time period. Update these when the government changes. For state-level stories, the model identifies that state's governing party itself.</p>

@@ -1,17 +1,22 @@
 // Module 5: evaluate FrameLens against a hand-labelled test set.
 //
-// Usage:  node eval/evaluate.mjs [path/to/labelled.jsonl] [--model claude-haiku-5-5]
+// Usage:  node eval/evaluate.mjs [labelled.jsonl] [--provider gemini|claude] [--model MODEL]
+//         Gemini reads GEMINI_API_KEY; Claude reads ANTHROPIC_API_KEY.
 // Input:  one JSON object per line: {"title": "...", "text": "...", "url": "...", "label": "<one of LABELS>"}
 // Output: accuracy, per-class precision/recall/F1, macro-F1, confusion matrix,
 //         and eval/results-<model>.jsonl with every prediction for error analysis.
-import Anthropic from "@anthropic-ai/sdk";
 import { readFileSync, writeFileSync } from "node:fs";
-import { analyzeArticle, LABELS, DEFAULT_MODEL } from "../src/analyze.js";
+import { analyzeArticle, LABELS, PROVIDERS, DEFAULT_PROVIDER } from "../src/analyze.js";
 
 const args = process.argv.slice(2);
-const modelFlag = args.indexOf("--model");
-const model = modelFlag >= 0 ? args[modelFlag + 1] : DEFAULT_MODEL;
-const file = args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--model") || "eval/sample.jsonl";
+const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+const provider = flag("--provider") || DEFAULT_PROVIDER;
+if (!PROVIDERS[provider]) throw new Error(`--provider must be one of ${Object.keys(PROVIDERS).join(", ")}`);
+const model = flag("--model") || PROVIDERS[provider].defaultModel;
+const file = args.find((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--")) || "eval/sample.jsonl";
+const keyVar = provider === "gemini" ? "GEMINI_API_KEY" : "ANTHROPIC_API_KEY";
+const apiKey = process.env[keyVar];
+if (!apiKey) throw new Error(`Set ${keyVar} first.`);
 
 const rows = readFileSync(file, "utf8").split("\n").filter((l) => l.trim()).map((l, i) => {
   const row = JSON.parse(l);
@@ -19,8 +24,21 @@ const rows = readFileSync(file, "utf8").split("\n").filter((l) => l.trim()).map(
   return row;
 });
 
-const client = new Anthropic(); // reads ANTHROPIC_API_KEY
-const CONCURRENCY = 4;
+// The Gemini free tier allows only a few requests per minute, so go one at a time.
+const CONCURRENCY = provider === "gemini" ? 1 : 4;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function analyzeWithRetry(row) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await analyzeArticle(row, { provider, apiKey, model });
+    } catch (err) {
+      if (!err.retryable || attempt === 4) throw err;
+      process.stderr.write(`\nRate limited; waiting 60 s (attempt ${attempt}/3)…`);
+      await sleep(60000);
+    }
+  }
+}
 const predictions = new Array(rows.length);
 let next = 0, done = 0;
 
@@ -28,7 +46,7 @@ async function worker() {
   while (next < rows.length) {
     const i = next++;
     try {
-      const r = await analyzeArticle(client, rows[i], { model });
+      const r = await analyzeWithRetry(rows[i]);
       predictions[i] = { gold: rows[i].label, pred: r.label, result: r };
     } catch (err) {
       predictions[i] = { gold: rows[i].label, pred: "error", error: String(err.message || err) };
@@ -45,7 +63,7 @@ const matrix = Object.fromEntries(classes.map((g) => [g, Object.fromEntries(cols
 for (const p of predictions) matrix[p.gold][p.pred]++;
 
 const correct = predictions.filter((p) => p.gold === p.pred).length;
-console.log(`\nModel: ${model}   Articles: ${rows.length}   Accuracy: ${(correct / rows.length * 100).toFixed(1)}%\n`);
+console.log(`\nProvider: ${provider}   Model: ${model}   Articles: ${rows.length}   Accuracy: ${(correct / rows.length * 100).toFixed(1)}%\n`);
 
 const pad = (s, n) => String(s).padEnd(n);
 console.log(pad("class", 20) + pad("precision", 11) + pad("recall", 9) + pad("f1", 8) + "support");

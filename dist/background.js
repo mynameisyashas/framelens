@@ -1375,6 +1375,85 @@ var init_node_browser2 = __esm({
   }
 });
 
+// src/errors.js
+var AnalysisError = class extends Error {
+  constructor(message, { retryable = false } = {}) {
+    super(message);
+    this.retryable = retryable;
+  }
+};
+
+// src/providers/gemini.js
+var API = "https://generativelanguage.googleapis.com/v1beta";
+var DEFAULT_GEMINI_MODEL = "gemini-flash-latest";
+function toGeminiSchema(schema) {
+  if (Array.isArray(schema)) return schema.map(toGeminiSchema);
+  if (schema && typeof schema === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(schema)) {
+      if (k === "additionalProperties") continue;
+      out[k] = toGeminiSchema(v);
+    }
+    return out;
+  }
+  return schema;
+}
+async function errorFrom(res) {
+  let message = "";
+  try {
+    message = (await res.json())?.error?.message || "";
+  } catch {
+  }
+  if (res.status === 400 && /api key/i.test(message)) return new AnalysisError("Your Gemini API key was rejected. Check it in Settings.");
+  if (res.status === 403) return new AnalysisError("This Gemini API key is not allowed to use the selected model. Try another model in Settings.");
+  if (res.status === 404) return new AnalysisError('That Gemini model was not found. Click "Load models" in Settings and pick one from the list.');
+  if (res.status === 429)
+    return new AnalysisError("Gemini free-tier limit reached. Wait a minute (or until tomorrow if the daily limit is used up), or pick another model in Settings.", { retryable: true });
+  return new AnalysisError(`The Gemini API returned an error (${res.status})${message ? `: ${message}` : ""}.`);
+}
+async function callGemini({ apiKey, model, system, user, schema }) {
+  const body = {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts: [{ text: user }] }],
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseJsonSchema: toGeminiSchema(schema),
+      maxOutputTokens: 16e3
+    }
+  };
+  let res;
+  try {
+    res = await fetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify(body)
+    });
+  } catch {
+    throw new AnalysisError("Could not reach the Gemini API. Check your internet connection.");
+  }
+  if (!res.ok) throw await errorFrom(res);
+  const data = await res.json();
+  if (data.promptFeedback?.blockReason) throw new AnalysisError("Gemini declined to analyse this article.");
+  const candidate = data.candidates?.[0];
+  if (candidate?.finishReason === "MAX_TOKENS") throw new AnalysisError("The analysis was cut off before it finished. Try again.");
+  if (candidate?.finishReason && !["STOP", "MAX_TOKENS"].includes(candidate.finishReason))
+    throw new AnalysisError(`Gemini stopped early (${candidate.finishReason}). Try again or pick another model.`);
+  const text = (candidate?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("");
+  if (!text) throw new AnalysisError("Gemini returned no analysis. Try again.");
+  return {
+    text,
+    model: data.modelVersion || model,
+    inputTokens: data.usageMetadata?.promptTokenCount ?? 0,
+    outputTokens: (data.usageMetadata?.candidatesTokenCount ?? 0) + (data.usageMetadata?.thoughtsTokenCount ?? 0)
+  };
+}
+async function listGeminiModels(apiKey) {
+  const res = await fetch(`${API}/models?pageSize=1000`, { headers: { "x-goog-api-key": apiKey } });
+  if (!res.ok) throw await errorFrom(res);
+  const data = await res.json();
+  return (data.models || []).filter((m) => m.supportedGenerationMethods?.includes("generateContent")).filter((m) => /gemini/i.test(m.name) && !/embedding|image|tts|audio|live|vision/i.test(m.name)).map((m) => ({ id: m.name.replace(/^models\//, ""), name: m.displayName || m.name }));
+}
+
 // node_modules/@anthropic-ai/sdk/client.mjs
 init_tslib();
 
@@ -29054,9 +29133,51 @@ var Anthropic = /* @__PURE__ */ (() => {
   return Anthropic2;
 })();
 
-// src/analyze.js
-var DEFAULT_MODEL = "claude-opus-5-5";
+// src/providers/claude.js
+var DEFAULT_CLAUDE_MODEL = "claude-opus-5-5";
 var FALLBACK_MODELS = /* @__PURE__ */ new Set(["claude-opus-5-5", "claude-sonnet-5-5"]);
+async function callClaude({ apiKey, model, system, user, schema }) {
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  const request = {
+    model,
+    max_tokens: 16e3,
+    output_config: { effort: "medium", format: { type: "json_schema", schema } },
+    system,
+    messages: [{ role: "user", content: user }]
+  };
+  if (FALLBACK_MODELS.has(model)) {
+    request.betas = ["server-side-fallback-2026-07-01"];
+    request.fallbacks = "default";
+  }
+  let response;
+  try {
+    response = await client.beta.messages.create(request);
+  } catch (err) {
+    if (err instanceof Anthropic.AuthenticationError) throw new AnalysisError("Your Claude API key was rejected. Check it in Settings.");
+    if (err instanceof Anthropic.PermissionDeniedError) throw new AnalysisError("This Claude API key is not allowed to use the selected model.");
+    if (err instanceof Anthropic.RateLimitError) throw new AnalysisError("Rate limit reached. Wait a minute and try again.", { retryable: true });
+    if (err instanceof Anthropic.APIStatusError) throw new AnalysisError(`The Claude API returned an error (${err.status}). Try again shortly.`);
+    if (err instanceof Anthropic.APIConnectionError) throw new AnalysisError("Could not reach the Claude API. Check your internet connection.");
+    throw err;
+  }
+  if (response.stop_reason === "refusal") throw new AnalysisError("The model declined to analyse this article.");
+  if (response.stop_reason === "max_tokens") throw new AnalysisError("The analysis was cut off before it finished. Try again.");
+  const textBlock = response.content.find((b) => b.type === "text");
+  if (!textBlock) throw new AnalysisError("The model returned no analysis.");
+  return {
+    text: textBlock.text,
+    model: response.model,
+    inputTokens: response.usage.input_tokens,
+    outputTokens: response.usage.output_tokens
+  };
+}
+
+// src/analyze.js
+var PROVIDERS = {
+  gemini: { name: "Google Gemini (free tier available)", defaultModel: DEFAULT_GEMINI_MODEL, call: callGemini },
+  claude: { name: "Anthropic Claude (paid)", defaultModel: DEFAULT_CLAUDE_MODEL, call: callClaude }
+};
+var DEFAULT_PROVIDER = "gemini";
 var DEFAULT_CONTEXT = {
   ruling: "BJP-led NDA (Government of India)",
   opposition: "INC-led INDIA bloc and other non-NDA parties"
@@ -29188,50 +29309,39 @@ function normaliseScores(scores) {
   out[largest] += 100 - keys.reduce((sum, k) => sum + out[k], 0);
   return out;
 }
-var AnalysisError = class extends Error {
-};
-async function analyzeArticle(client, article, opts = {}) {
-  const model = opts.model || DEFAULT_MODEL;
+async function analyzeArticle(article, settings) {
+  const provider = PROVIDERS[settings.provider || DEFAULT_PROVIDER];
+  if (!provider) throw new AnalysisError(`Unknown provider: ${settings.provider}`);
+  if (!settings.apiKey) throw new AnalysisError("Add your API key in Settings first.");
   if (!article.text || article.text.trim().length < 200) {
     throw new AnalysisError(
       "Could not find enough article text on this page. Open the article itself (not a homepage or listing) and try again."
     );
   }
-  const request = {
-    model,
-    max_tokens: 16e3,
-    output_config: {
-      effort: "medium",
-      format: { type: "json_schema", schema: RESULT_SCHEMA }
-    },
-    system: buildSystemPrompt(opts.context || DEFAULT_CONTEXT),
-    messages: [{ role: "user", content: buildUserMessage(article) }]
-  };
-  if (FALLBACK_MODELS.has(model)) {
-    request.betas = ["server-side-fallback-2026-07-01"];
-    request.fallbacks = "default";
-  }
-  const response = await client.beta.messages.create(request);
-  if (response.stop_reason === "refusal") {
-    throw new AnalysisError("The model declined to analyse this article.");
-  }
-  if (response.stop_reason === "max_tokens") {
-    throw new AnalysisError("The analysis was cut off before it finished. Try again.");
-  }
-  const textBlock = response.content.find((b) => b.type === "text");
-  if (!textBlock) throw new AnalysisError("The model returned no analysis.");
+  const reply = await provider.call({
+    apiKey: settings.apiKey,
+    model: settings.model || provider.defaultModel,
+    system: buildSystemPrompt(settings.context || DEFAULT_CONTEXT),
+    user: buildUserMessage(article),
+    schema: RESULT_SCHEMA
+  });
   let result;
   try {
-    result = JSON.parse(textBlock.text);
+    result = JSON.parse(reply.text);
   } catch {
     throw new AnalysisError("The model's reply could not be read. Try again.");
   }
+  if (!LABELS.includes(result.label) || !result.scores) {
+    throw new AnalysisError("The model's reply was incomplete. Try again.");
+  }
+  result.indicators ||= [];
+  result.quote_balance ||= { ruling_quotes: 0, opposition_quotes: 0, other_quotes: 0 };
   result.scores = normaliseScores(result.scores);
   result.meta = {
-    model: response.model,
+    model: reply.model,
     truncated: article.text.length > MAX_ARTICLE_CHARS,
-    input_tokens: response.usage.input_tokens,
-    output_tokens: response.usage.output_tokens,
+    input_tokens: reply.inputTokens,
+    output_tokens: reply.outputTokens,
     analysed_at: (/* @__PURE__ */ new Date()).toISOString()
   };
   return result;
@@ -29239,42 +29349,41 @@ async function analyzeArticle(client, article, opts = {}) {
 
 // src/background.js
 async function getSettings() {
-  const s = await chrome.storage.local.get(["apiKey", "model", "ruling", "opposition"]);
+  const s = await chrome.storage.local.get(["provider", "geminiKey", "geminiModel", "apiKey", "model", "ruling", "opposition"]);
+  const provider = PROVIDERS[s.provider] ? s.provider : DEFAULT_PROVIDER;
   return {
-    apiKey: s.apiKey || "",
-    model: s.model || DEFAULT_MODEL,
+    provider,
+    // "apiKey"/"model" are the Claude settings from version 1.
+    apiKey: provider === "gemini" ? s.geminiKey || "" : s.apiKey || "",
+    model: (provider === "gemini" ? s.geminiModel : s.model) || PROVIDERS[provider].defaultModel,
     context: {
       ruling: s.ruling || DEFAULT_CONTEXT.ruling,
       opposition: s.opposition || DEFAULT_CONTEXT.opposition
     }
   };
 }
-function errorMessage(err) {
-  if (err instanceof AnalysisError) return err.message;
-  if (err instanceof Anthropic.AuthenticationError) return "Your API key was rejected. Check it in Settings.";
-  if (err instanceof Anthropic.PermissionDeniedError) return "This API key is not allowed to use the selected model.";
-  if (err instanceof Anthropic.RateLimitError) return "Rate limit reached. Wait a minute and try again.";
-  if (err instanceof Anthropic.APIStatusError) return `The API returned an error (${err.status}). Try again shortly.`;
-  if (err instanceof Anthropic.APIConnectionError) return "Could not reach the Claude API. Check your internet connection.";
-  return `Unexpected error: ${err?.message || err}`;
-}
 async function analyze(article) {
   const settings = await getSettings();
-  if (!settings.apiKey) return { ok: false, needsKey: true, error: "Add your Claude API key in Settings first." };
-  const client = new Anthropic({ apiKey: settings.apiKey, dangerouslyAllowBrowser: true });
+  if (!settings.apiKey) {
+    return { ok: false, needsKey: true, error: `Add your ${settings.provider === "gemini" ? "Gemini" : "Claude"} API key in Settings first.` };
+  }
   try {
-    const result = await analyzeArticle(client, article, settings);
+    const result = await analyzeArticle(article, settings);
     const entry = { ok: true, result, article: { title: article.title, url: article.url, site: article.site } };
     await chrome.storage.session.set({ [`result:${article.url}`]: entry });
     return entry;
   } catch (err) {
     console.error(err);
-    return { ok: false, error: errorMessage(err) };
+    return { ok: false, error: err instanceof AnalysisError ? err.message : `Unexpected error: ${err?.message || err}` };
   }
 }
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === "analyze") {
     analyze(msg.article).then(sendResponse);
+    return true;
+  }
+  if (msg?.type === "listGeminiModels") {
+    listGeminiModels(msg.apiKey).then((models) => sendResponse({ ok: true, models })).catch((err) => sendResponse({ ok: false, error: err.message }));
     return true;
   }
 });
