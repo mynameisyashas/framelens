@@ -2,7 +2,6 @@
 // classification and explanation. Shared by the extension (background.js)
 // and the offline evaluation script (eval/evaluate.mjs).
 import { AnalysisError } from "./errors.js";
-import { LABELS, MAX_ARTICLE_CHARS } from "./constants.js";
 import { callGemini, DEFAULT_GEMINI_MODEL } from "./providers/gemini.js";
 import { callClaude, DEFAULT_CLAUDE_MODEL } from "./providers/claude.js";
 
@@ -11,12 +10,23 @@ export const PROVIDERS = {
   claude: { name: "Anthropic Claude (paid)", defaultModel: DEFAULT_CLAUDE_MODEL, call: callClaude },
 };
 export const DEFAULT_PROVIDER = "gemini";
-export { AnalysisError, LABELS, MAX_ARTICLE_CHARS };
+export { AnalysisError };
 
 export const DEFAULT_CONTEXT = {
   ruling: "BJP-led NDA (Government of India)",
   opposition: "INC-led INDIA bloc and other non-NDA parties",
 };
+
+// Articles longer than this are cut, and the UI says so.
+export const MAX_ARTICLE_CHARS = 60000;
+
+export const LABELS = [
+  "ruling_leaning",
+  "opposition_leaning",
+  "neutral",
+  "unclear",
+  "not_political",
+];
 
 // Structured output: the API guarantees the reply matches this schema.
 export const RESULT_SCHEMA = {
@@ -145,6 +155,7 @@ function normaliseScores(scores) {
   out[largest] += 100 - keys.reduce((sum, k) => sum + out[k], 0);
   return out;
 }
+
 
 /**
  * @param {{title, text, url, site, byline}} article

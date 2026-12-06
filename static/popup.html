@@ -8,7 +8,6 @@
 </head>
 <body>
   <header>
-    <a href="#" id="dataset" title="Your labelled articles for evaluation">Dataset</a>
     <img class="logo" src="logo.svg" alt="FrameLens">
     <a href="#" id="settings" title="Settings">Settings</a>
   </header>
@@ -16,18 +15,6 @@
   <section id="start">
     <p class="muted">Estimate how this article frames the ruling side and the opposition, and see the wording behind the estimate.</p>
     <button id="analyse" class="primary">Analyse this article</button>
-
-    <div class="label-box">
-      <h2>Label for evaluation</h2>
-      <p class="muted small">Building your test set? Choose your own label <b>before</b> analysing, so the model's answer doesn't sway you.</p>
-      <div class="label-row">
-        <select id="my-label" aria-label="Your label for this article">
-          <option value="">Your label…</option>
-        </select>
-        <button id="save-label" disabled>Save</button>
-      </div>
-      <p class="small" id="label-status" role="status"></p>
-    </div>
   </section>
 
   <section id="loading" hidden>
@@ -69,7 +56,6 @@
     </footer>
   </section>
 
-  <script src="dataset-store.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

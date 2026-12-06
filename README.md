@@ -59,37 +59,32 @@ Then click the reload icon on the FrameLens card in `chrome://extensions`.
 
 ## Evaluation (Module 5)
 
-Measure how well FrameLens agrees with careful human labels. Read [eval/LABELLING_GUIDE.md](eval/LABELLING_GUIDE.md) first; it has the label definitions and the full method.
-
-**1. Label articles in the browser.** Open a news article and click the FrameLens icon. Under **Label for evaluation**, choose your label and click **Save**. Do this *before* analysing, so the model's answer doesn't influence you. Aim for 60–100 articles from several outlets, including some non-political ones.
-
-**2. Review and export.** Click **Dataset** in the popup to see your articles, change labels and see how many you have of each. Enter your initials, then click **Export for evaluation (.jsonl)**.
-
-**3. A second person labels the same articles.** On their own browser, they click **Import a file…** on the Dataset page with "Keep the labels in the file" unticked. They get your articles without your answers, label each one, and export their own file.
-
-**4. Measure how often you agree.** Copy both files into the `eval` folder (needs Node.js 18+ and `npm install`):
-
-```bash
-npm run agreement -- eval/framelens-labels-ya-2026-12-06.jsonl eval/framelens-labels-rk-2026-12-06.jsonl
-```
-
-This prints the raw agreement and Cohen's kappa for your report, and writes `eval/gold.jsonl` (articles you both labelled the same) and `eval/disagreements.jsonl` (articles to discuss).
-
-**5. Evaluate the model on the agreed articles:**
+Label a test set yourself, then measure how well the model agrees with you:
 
 ```bash
 export GEMINI_API_KEY=your-gemini-key
 ```
 
 ```bash
-npm run eval -- eval/gold.jsonl --provider gemini
+npm run eval -- eval/your-labels.jsonl --provider gemini
 ```
 
-The script prints accuracy, precision, recall and F1 for each label, macro-F1 and a confusion matrix. It also writes every prediction with the model's evidence to `eval/results-<model>.jsonl` for error analysis. Add `--model <id>` to compare models, for example a Flash and a Flash-Lite model. For Claude, set `ANTHROPIC_API_KEY` and use `--provider claude`.
+For Claude, set `ANTHROPIC_API_KEY` and use `--provider claude`. Add `--model <id>` to choose a model. With Gemini the script sends one article at a time and waits a minute when it hits the free-tier limit, so 100 articles can take a while and may need more than one day's free allowance.
 
-With the Gemini free tier, the script sends one article at a time and waits a minute when it hits the rate limit, so 100 articles can take a while and may need more than one day's allowance.
+Each line of the file is `{"title": "...", "text": "...", "url": "...", "label": "..."}`. The label is one of `ruling_leaning`, `opposition_leaning`, `neutral`, `unclear` or `not_political`. `eval/sample.jsonl` shows the format with four **made-up** articles. Don't report numbers from it.
 
-`eval/sample.jsonl` shows the file format with four **made-up** articles. Don't report numbers from it. Labelled files contain the full text of news articles, which is copyrighted, so `.gitignore` keeps them out of the repository.
+The script prints:
+- accuracy;
+- precision, recall and F1 for each class, plus macro-F1;
+- a confusion matrix.
+
+It also writes every prediction, with the model's evidence, to `eval/results-<model>.jsonl` for error analysis.
+
+Suggested method for the report:
+- Aim for 60–100 real articles across several outlets, including non-political ones.
+- Write a one-page labelling guideline first.
+- Have two people label independently and report their agreement (Cohen's kappa), so the model's score can be compared with how often humans agree.
+- Run the script on two models (for example a Gemini Flash and a Flash-Lite model) to get a comparison table.
 
 ## Project layout
 
@@ -101,11 +96,7 @@ With the Gemini free tier, the script sends one article at a time and waits a mi
 | `src/background.js` | Service worker: reads settings, calls the API, caches results |
 | `src/extract.js` | Injected into the page: Readability extraction and "find on page" |
 | `static/` | Manifest, popup, settings page (copied into `dist/` at build time) |
-| `eval/evaluate.mjs` | Runs the model on a labelled file and reports accuracy, F1 and a confusion matrix |
-| `eval/agreement.mjs` | Cohen's kappa between two labellers; writes the agreed test set |
-| `eval/LABELLING_GUIDE.md` | Label definitions and the labelling method |
-| `src/dataset-store.js` | The labelled dataset in browser storage, plus import/export helpers |
-| `static/dataset.html`, `static/dataset.js` | The Dataset page |
+| `eval/evaluate.mjs` | Evaluation script |
 | `scripts/build.mjs` | esbuild bundling into `dist/` |
 | `scripts/make-icons.py` | Makes every icon size from `design/icon-source.png` (needs Pillow) |
 | `static/logo.svg` | Wordmark shown in the popup and Settings page (turned white in dark mode) |

@@ -1,7 +1,2 @@
 node_modules/
 eval/results-*.jsonl
-# Labelled articles contain the full text of copyrighted news stories:
-# keep them out of public repositories.
-eval/framelens-labels-*.jsonl
-eval/gold.jsonl
-eval/disagreements.jsonl
