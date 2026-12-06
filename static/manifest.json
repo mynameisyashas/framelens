@@ -1,11 +1,16 @@
 {
   "manifest_version": 3,
   "name": "FrameLens",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Estimates the political framing of the news article you are reading, with the linguistic evidence behind it.",
-  "action": { "default_popup": "popup.html", "default_title": "Analyse this article with FrameLens" },
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Analyse this article with FrameLens",
+    "default_icon": { "16": "icons/toolbar-black-16.png", "32": "icons/toolbar-black-32.png" }
+  },
   "background": { "service_worker": "background.js", "type": "module" },
   "options_page": "options.html",
-  "permissions": ["activeTab", "scripting", "storage"],
+  "permissions": ["activeTab", "scripting", "storage", "offscreen"],
   "host_permissions": ["https://generativelanguage.googleapis.com/*", "https://api.anthropic.com/*"]
 }

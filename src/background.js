@@ -34,7 +34,28 @@ async function analyze(article) {
   }
 }
 
+// Toolbar icon: black F on light toolbars, white F on dark ones.
+// Service workers can't read the system theme, so a hidden offscreen page reports it.
+function setToolbarIcon(dark) {
+  const c = dark ? "white" : "black";
+  chrome.action.setIcon({ path: { 16: `icons/toolbar-${c}-16.png`, 32: `icons/toolbar-${c}-32.png` } });
+}
+
+async function watchSystemTheme() {
+  if (!chrome.offscreen || (await chrome.offscreen.hasDocument())) return;
+  await chrome.offscreen
+    .createDocument({ url: "offscreen.html", reasons: ["MATCH_MEDIA"], justification: "Match the toolbar icon to the system light/dark theme" })
+    .catch(() => {}); // another call created it first
+}
+chrome.runtime.onStartup.addListener(watchSystemTheme);
+chrome.runtime.onInstalled.addListener(watchSystemTheme);
+watchSystemTheme();
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg?.type === "systemScheme") {
+    setToolbarIcon(msg.dark);
+    return;
+  }
   if (msg?.type === "analyze") {
     analyze(msg.article).then(sendResponse);
     return true; // keep the channel open for the async reply

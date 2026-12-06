@@ -26,6 +26,12 @@ function setGeminiModels(models, selected) {
   $("geminiModel").value = selected || DEFAULTS.geminiModel;
 }
 
+$("theme").value = localStorage.getItem("theme") || "system";
+$("theme").addEventListener("change", () => {
+  FrameLensTheme.set($("theme").value);
+  chrome.storage.local.set({ theme: $("theme").value });
+});
+
 for (const [id, name] of Object.entries(CLAUDE_MODELS)) $("model").append(new Option(name, id));
 for (const r of document.querySelectorAll('input[name="provider"]')) r.addEventListener("change", showProvider);
 

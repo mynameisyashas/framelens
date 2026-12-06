@@ -98,6 +98,9 @@ Suggested method for the report:
 | `static/` | Manifest, popup, settings page (copied into `dist/` at build time) |
 | `eval/evaluate.mjs` | Evaluation script |
 | `scripts/build.mjs` | esbuild bundling into `dist/` |
+| `scripts/make-icons.py` | Makes every icon size from `design/icon-source.png` (needs Pillow) |
+| `static/logo.svg` | Wordmark shown in the popup and Settings page (turned white in dark mode) |
+| `static/theme.css`, `static/theme.js` | Light/dark colours; follows the system unless changed in Settings |
 
 ## Limitations
 

@@ -1,0 +1,10 @@
+<svg version="1.2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 96" width="480" height="96">
+	<style>
+		tspan { white-space:pre } 
+		.t0 { font-size: 86px;fill: #000000;font-weight: 400;font-style: italic;font-family: "Vortax-Italic", "Vortax" } 
+	</style>
+	<text id="FrameLens" transform="translate(33,70)">
+		<tspan x="0" y="0" class="t0">F</tspan><tspan  y="0" class="t0">r</tspan><tspan  y="0" class="t0">a</tspan><tspan  y="0" class="t0">m</tspan><tspan  y="0" class="t0">e</tspan><tspan  y="0" class="t0">L</tspan><tspan  y="0" class="t0">e</tspan><tspan  y="0" class="t0">n</tspan><tspan  y="0" class="t0">s
+</tspan>
+	</text>
+</svg>

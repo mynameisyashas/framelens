@@ -1,0 +1,19 @@
+/* Shared colours for the popup and Settings page. theme.js sets data-theme. */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --ink: #1d2330; --muted: #5d6675; --line: #e3e6eb; --bg: #ffffff; --soft: #f3f4f7; --field: #ffffff; --field-line: #cfd4db;
+  --link: #2a6fdb; --ok: #2d7a3e;
+  --err-bg: #fdf0ef; --err-line: #f3c9c4; --err-ink: #8c2a1f;
+  --ruling: #d9731a; --opposition: #2a6fdb; --neutral: #6b7a8c; --unclear: #b9c0ca; --on-unclear: #1d2330;
+  --logo-filter: none;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e8eaee; --muted: #9aa3b2; --line: #343a46; --bg: #17191e; --soft: #23262d; --field: #1e2127; --field-line: #3d4350;
+  --link: #7aa7f0; --ok: #6cc583;
+  --err-bg: #3a1f1d; --err-line: #6b302a; --err-ink: #f4b4ab;
+  --ruling: #e58a3a; --opposition: #4f8ae6; --neutral: #8a97a8; --unclear: #5b6270; --on-unclear: #ffffff;
+  --logo-filter: invert(1);
+}
+html, body { background: var(--bg); color: var(--ink); }
+.logo { display: block; margin: 0 auto; filter: var(--logo-filter); }
