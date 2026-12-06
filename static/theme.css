@@ -1,3 +1,14 @@
+/* Font: San Francisco on Apple devices (built in, via -apple-system).
+   Elsewhere Inter, a free look-alike bundled in fonts/ (SIL Open Font License). */
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root { --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", sans-serif; }
+html, body, button, input, select { font-family: var(--font); }
+
 /* Shared colours for the popup and Settings page. theme.js sets data-theme. */
 :root, [data-theme="light"] {
   color-scheme: light;
