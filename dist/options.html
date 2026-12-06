@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>FrameLens settings</title>
+  <style>
+    body { font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1d2330; max-width: 620px; margin: 32px auto; padding: 0 16px; }
+    h1 { font-size: 22px; } h2 { font-size: 15px; margin-top: 28px; }
+    label { display: block; font-weight: 600; margin: 14px 0 4px; }
+    input, select { width: 100%; padding: 8px; font: inherit; border: 1px solid #cfd4db; border-radius: 6px; }
+    .hint { color: #5d6675; font-size: 13px; margin: 4px 0 0; }
+    button { margin-top: 20px; padding: 9px 18px; font: inherit; font-weight: 600; background: #1d2330; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+    #saved { margin-left: 10px; color: #2d7a3e; }
+  </style>
+</head>
+<body>
+  <h1>FrameLens settings</h1>
+
+  <h2>Claude API</h2>
+  <label for="apiKey">API key</label>
+  <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-…">
+  <p class="hint">Create one at console.anthropic.com. It is stored only in this browser and sent only to api.anthropic.com. Anyone with access to this browser profile can read it, so use a key with a spending limit.</p>
+
+  <label for="model">Model</label>
+  <select id="model"></select>
+  <p class="hint">Each analysis is one API call. Haiku costs a small fraction of Opus per article; compare their accuracy with the evaluation script before choosing.</p>
+
+  <h2>Political context</h2>
+  <p class="hint">Who counts as "ruling" and "opposition" depends on the jurisdiction and the time period. Update these when the government changes. For state-level stories, the model identifies that state's governing party itself.</p>
+  <label for="ruling">Ruling side (national)</label>
+  <input id="ruling">
+  <label for="opposition">Opposition side (national)</label>
+  <input id="opposition">
+
+  <button id="save">Save</button><span id="saved" hidden>Saved</span>
+
+  <script src="options.js"></script>
+</body>
+</html>
